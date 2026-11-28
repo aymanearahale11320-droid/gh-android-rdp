@@ -138,12 +138,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -uo pipefail
-          # اضبط متغيرات البروكسي للخطوات/QEMU إن تُرك مدخل البروكسي
-          if [ -n "${PROXY_URL:-}" ]; then
-            echo "HTTP_PROXY=$PROXY_URL" >> "$GITHUB_ENV"
-            echo "HTTPS_PROXY=$PROXY_URL" >> "$GITHUB_ENV"
+          # تحقّق من صحة البروكسي قبل تطبيقه — القيمة الخاطئة (IP بلا http:// ومنفذ)
+          # تُعطّل curl/git/apt وتُسقط كل التشغيل. لا نطبّق إلا صيغة صالحة كاملة.
+          PROXY_OK=""
+          if [[ "${PROXY_URL:-}" =~ ^(http|https|socks4|socks5)://[^:]+:[0-9]+$ ]]; then
+            PROXY_OK="$PROXY_URL"
+            echo "HTTP_PROXY=$PROXY_OK" >> "$GITHUB_ENV"
+            echo "HTTPS_PROXY=$PROXY_OK" >> "$GITHUB_ENV"
             echo "NO_PROXY=localhost,127.0.0.1,github.com,api.github.com" >> "$GITHUB_ENV"
-            echo "proxy enabled for this run"
+            echo "proxy enabled for this run: ${PROXY_OK%%:*}"
+          elif [ -n "${PROXY_URL:-}" ]; then
+            echo "WARNING: ignoring invalid proxy format (expected http://host:port)"
           fi
           # IP العام الخارجي كما يراه الإنترنت (داخل البروكسي إن وُجد)
           PUB=""
